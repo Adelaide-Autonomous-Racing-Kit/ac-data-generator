@@ -2,7 +2,7 @@ from acdg.tracks import TRACK_DATA
 from acdg.tracks.constants import COLOUR_LIST, TRAIN_ID_LIST
 from acdg.utils.load import load_image
 from acdg.workers.generator.base import DataGenerator
-from acdg.workers.generator.utils import allocate_empty_frame, rgb_to_bgr
+from acdg.workers.generator.utils import rgb_to_bgr
 import cv2
 import numpy as np
 import trimesh
@@ -27,7 +27,7 @@ class SegmentationGenerator(DataGenerator):
         i_tri = np.copy(self._i_triangles)
         i_tri[i_tri != -1] = self._triangle_to_id[i_tri[i_tri != -1]]
         if self._is_generating_depth:
-            pixel_ids = -1 * (allocate_empty_frame(*self._image_size) + 1)
+            pixel_ids = np.full(self._image_size, -1, dtype=np.int64)
             self._insert_values_into_image(i_tri, pixel_ids)
         else:
             pixel_ids = i_tri.reshape(self._image_size)

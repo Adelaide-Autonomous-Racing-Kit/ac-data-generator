@@ -14,6 +14,7 @@ from acdg.workers import (
     SharedState,
     WorkerSharedState,
 )
+from acdg.workers.ray_caster.utils import validate_ray_caster_config
 from halo import Halo
 from loguru import logger
 from prettytable import PrettyTable
@@ -144,6 +145,7 @@ class MultiprocessDataGenerator:
 
     def _load_config(self, configuration_path: str):
         self._config = load_yaml(configuration_path)
+        validate_ray_caster_config(self._config)
 
     def _log_configuration(self):
         table = PrettyTable(["Name", "Setting"])

@@ -3,6 +3,9 @@ from typing import Tuple
 
 import numpy as np
 
+VOID_TRAIN_ID = 255
+"""Train id of the void class, the ignore index in the uint8 label maps."""
+
 
 @dataclass
 class ClassInformation:
@@ -24,24 +27,18 @@ SEMANTIC_CLASSES = [
     ClassInformation("vegetation", 9, (0, 255, 238)),
     ClassInformation("carpet", 10, (0, 102, 17)),
     ClassInformation("water", 11, (0, 0, 255)),
-    ClassInformation("void", -1, (0, 0, 0)),
+    ClassInformation("void", VOID_TRAIN_ID, (0, 0, 0)),
 ]
 
 SEMANTIC_NAME_TO_COLOUR = {info.name: info.colour for info in SEMANTIC_CLASSES}
 SEMANTIC_NAME_TO_ID = {info.name: info.train_id for info in SEMANTIC_CLASSES}
 
-COLOUR_LIST = [
-    info.colour
-    for info in sorted(SEMANTIC_CLASSES, key=lambda x: x.train_id)
-    if info.train_id > -1
-]
-COLOUR_LIST.append(SEMANTIC_CLASSES[-1].colour)
-COLOUR_LIST = np.asarray(COLOUR_LIST, dtype=np.uint8)
+COLOUR_LIST = np.asarray(
+    [info.colour for info in sorted(SEMANTIC_CLASSES, key=lambda x: x.train_id)],
+    dtype=np.uint8,
+)
 
-TRAIN_ID_LIST = [
-    info.train_id
-    for info in sorted(SEMANTIC_CLASSES, key=lambda x: x.train_id)
-    if info.train_id > -1
-]
-TRAIN_ID_LIST.append(SEMANTIC_CLASSES[-1].train_id)
-TRAIN_ID_LIST = np.asarray(TRAIN_ID_LIST, dtype=np.int8)
+TRAIN_ID_LIST = np.asarray(
+    [info.train_id for info in sorted(SEMANTIC_CLASSES, key=lambda x: x.train_id)],
+    dtype=np.uint8,
+)

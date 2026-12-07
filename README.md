@@ -14,6 +14,8 @@ An example configration can be seen in `configs/monza.yaml`.
 We provide a docker compose file to run data generation jobs by running: `docker compose --project-directory ./docker/ up -d`.
 To change which configuration is being used you can modify the line in `docker/compose.yaml` that sets the `CONFIG_PATH` environment variable.
 For each frame, or a sub sampling of frames, it can generate semantic segmentation maps, normal maps and depth maps from the perspective of the car when a sample was recorded.
+Ray casting runs on the CPU with Embree by default. Setting `ray_caster: warp` casts the rays on an NVIDIA GPU with [Warp](https://github.com/NVIDIA/warp) instead, choosing the device with `cuda_device` (default `cuda:0`). The container then needs GPU access, for example a `deploy.resources.reservations.devices` entry for an `nvidia` GPU in `docker/compose.yaml`, or `--gpus` with `docker run`.
+Warp only produces each ray's first hit, so it supports segmentation but not depth or normal maps.
 To add a new type of data inherit from `generator/base.py` and register the generator in `DATA_GENERATORS` in `generator/generator.py`.
 To modify how data is generated you can make changes to the respective `DataGenerator`.
 

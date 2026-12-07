@@ -5,6 +5,8 @@ from acdg.cars import CAR_DATA
 from scipy.spatial.transform import Rotation
 import trimesh
 
+RAY_CASTERS = ("embree", "warp")
+
 # Set trimesh's rotation order to extrinsic xyz
 trimesh.transformations.euler_matrix.__defaults__ = ("sxyz",)
 
@@ -123,3 +125,21 @@ def get_car_rotation(state: Dict) -> Rotation:
     r_y = Rotation.from_euler("Y", -state["heading"] + math.pi, degrees=False)
     r_z = Rotation.from_euler("Z", state["roll"], degrees=False)
     return r_y * r_x * r_z
+
+
+def validate_ray_caster_config(config: Dict):
+    """
+    Checks the ray caster options before any worker starts: `ray_caster` is `embree` (the default) or `warp`,
+        and `warp` only produces first hits, so supports segmentation alone.
+
+    :param config: The data generation configuration.
+    :type config: Dict
+    """
+    backend = config.get("ray_caster", "embree")
+    if backend not in RAY_CASTERS:
+        raise ValueError(f"ray_caster must be one of {RAY_CASTERS}, not {backend}")
+    unsupported = set(config["generate"]) - {"segmentation"}
+    if backend == "warp" and unsupported:
+        raise ValueError(
+            f"ray_caster: warp only generates segmentation, not {sorted(unsupported)}"
+        )
