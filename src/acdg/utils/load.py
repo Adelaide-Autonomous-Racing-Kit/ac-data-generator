@@ -1,7 +1,12 @@
 from pathlib import Path
 from typing import Dict, Union
 
-from acdg.utils.decode import STATE_DTYPES
+from acdg.utils.decode import (
+    CAR_TABLE_CAR_DTYPE,
+    CAR_TABLE_HEADER_DTYPE,
+    CAR_TABLE_VERSION,
+    STATE_DTYPES,
+)
 import cv2
 import numpy as np
 import yaml
@@ -39,13 +44,37 @@ def state_bytes_to_dict(data: bytes) -> Dict:
     Converts a game state np.arrays to a dictionary of observations
         see acdg.game_capture.state.shared_memory for a list of keys
     """
-    state_array = np.frombuffer(data, STATE_DTYPES)
+    state_array = np.frombuffer(data, STATE_DTYPES, count=1)
     state_dict = {key[0]: value for key, value in zip(STATE_DTYPES, state_array[0])}
     for string_key in STRING_KEYS:
         state_dict[string_key] = (
             state_dict[string_key].tobytes().decode("utf-16").rstrip("\x00")
         )
     return state_dict
+
+
+def load_car_table(filepath: Union[Path, str]) -> np.ndarray:
+    """
+    Loads the car table recorded after the game state in a `.bin` file, see acdg.utils.decode. Recordings made
+        without Custom Shaders Patch, or before the table existed, give an empty table.
+
+    :param filepath: Path to the `.bin` file.
+    :type filepath: Union[Path, str]
+    :return: Structured array with fields index, transform (4x4, row vector convention), id and model.
+    :rtype: np.ndarray
+    """
+    with open(filepath, "rb") as file:
+        table = file.read()[np.dtype(STATE_DTYPES).itemsize :]
+    car_dtype = np.dtype(CAR_TABLE_CAR_DTYPE)
+    header_dtype = np.dtype(CAR_TABLE_HEADER_DTYPE)
+    if len(table) < header_dtype.itemsize:
+        return np.zeros(0, car_dtype)
+    header = np.frombuffer(table, header_dtype, count=1)[0]
+    if header["version"] != CAR_TABLE_VERSION:
+        return np.zeros(0, car_dtype)
+    return np.frombuffer(
+        table, car_dtype, count=int(header["count"]), offset=header_dtype.itemsize
+    )
 
 
 def load_image(filepath: Union[Path, str]) -> np.array:

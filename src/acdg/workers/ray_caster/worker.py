@@ -1,7 +1,8 @@
 import multiprocessing as mp
 from typing import Dict
 
-from acdg.utils.load import load_game_state
+from acdg.dynamic_objects import DynamicObjects
+from acdg.utils.load import load_car_table, load_game_state
 from acdg.workers.base import BaseWorker
 from acdg.workers.ray_caster.utils import (
     calculate_horizontal_fov,
@@ -18,8 +19,9 @@ class RayCastingWorker(BaseWorker):
         into a scene. This class receives work from a MultiprocessDataGenerator
         and posts work to DataGenerationWorkers via two multiprocessing queues.
 
-    With `ray_caster: warp` the rays are cast on the GPU (see warp_caster); the default `embree` casts on
-        the CPU.
+    With `ray_caster: warp` the rays are cast on the GPU (see warp_caster), which also places any configured
+        dynamic objects at their recorded pose and reports which object instance each ray hit; the default
+        `embree` casts on the CPU against the track alone.
 
     :param configuration: A dictionary containing the configuration for the
         workers.
@@ -58,6 +60,12 @@ class RayCastingWorker(BaseWorker):
         """
         state_path = self.recording_path.joinpath(self._record_number + ".bin")
         state = load_game_state(state_path)
+        self._state = state
+        self._car_table = (
+            load_car_table(state_path)
+            if self._dynamic_objects.needs_car_table
+            else None
+        )
         self._scene.set_camera(
             angles=get_camera_rotation(state, self.car_name),
             center=get_camera_location(state, self.car_name),
@@ -91,7 +99,11 @@ class RayCastingWorker(BaseWorker):
         :rtype: list
         """
         if self._is_warp:
-            return self._mesh.cast(self._scene.camera_transform)
+            instances = self._dynamic_objects.instances(self._state, self._car_table)
+            hits, self._hit_instances = self._mesh.cast(
+                self._scene.camera_transform, instances
+            )
+            return hits
         origins, directions = self._ray_origins, self._ray_directions
         if not self._is_generating_depth:
             return self._mesh.intersects_first(origins, directions)
@@ -113,6 +125,8 @@ class RayCastingWorker(BaseWorker):
             "record_number": self._record_number,
             "i_triangles": self._i_triangles,
         }
+        if self._is_warp:
+            generation_job["i_instances"] = self._hit_instances
         self._maybe_add_depth_generation_information(generation_job)
         return generation_job
 
@@ -228,6 +242,7 @@ class RayCastingWorker(BaseWorker):
             here, so the Embree path does not need it installed.
         """
         self._is_warp = self._config.get("ray_caster", "embree") == "warp"
+        self._dynamic_objects = DynamicObjects(self._config, self.recording_path)
         collision = convert_scene_to_collision_mesh(self._scene)
         if not self._is_warp:
             self._mesh = collision
@@ -247,6 +262,7 @@ class RayCastingWorker(BaseWorker):
             collision.mesh.vertices,
             collision.mesh.faces,
             camera_directions,
+            [(m.vertices, m.faces) for m in self._dynamic_objects.models],
             self._config.get("cuda_device", "cuda:0"),
         )
 

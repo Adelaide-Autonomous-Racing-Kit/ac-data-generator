@@ -2,6 +2,8 @@ import math
 from typing import Dict, List
 
 from acdg.cars import CAR_DATA
+from acdg.cars.pose import get_car_rotation
+import numpy as np
 from scipy.spatial.transform import Rotation
 import trimesh
 
@@ -108,29 +110,11 @@ def get_camera_location(state: Dict, car_name: str) -> List[float]:
     return location
 
 
-def get_car_rotation(state: Dict) -> Rotation:
-    """
-    Returns a scipy.spatial.transform.Rotation object representing the rotation
-        of the car in the given game state dictionary. The world coordinate
-        frame uses a -z forward convention that is accounted for by adding an
-        additional pi radians to the captured heading.
-
-    :param state: The game capture state dictionary.
-    :type state: Dict
-    :return: A scipy.spatial.transform.Rotation object representing the car's
-        rotation.
-    :rtype: scipy.spatial.transform.Rotation
-    """
-    r_x = Rotation.from_euler("X", state["pitch"], degrees=False)
-    r_y = Rotation.from_euler("Y", -state["heading"] + math.pi, degrees=False)
-    r_z = Rotation.from_euler("Z", state["roll"], degrees=False)
-    return r_y * r_x * r_z
-
-
 def validate_ray_caster_config(config: Dict):
     """
-    Checks the ray caster options before any worker starts: `ray_caster` is `embree` (the default) or `warp`,
-        and `warp` only produces first hits, so supports segmentation alone.
+    Checks the ray caster options before any worker starts: `ray_caster` is `embree` (the default) or `warp`;
+        dynamic objects and instance ids need `warp`, and `warp` only produces first hits, so supports
+        segmentation alone.
 
     :param config: The data generation configuration.
     :type config: Dict
@@ -138,6 +122,10 @@ def validate_ray_caster_config(config: Dict):
     backend = config.get("ray_caster", "embree")
     if backend not in RAY_CASTERS:
         raise ValueError(f"ray_caster must be one of {RAY_CASTERS}, not {backend}")
+    if config.get("dynamic_objects") and backend != "warp":
+        raise ValueError("dynamic_objects need ray_caster: warp")
+    if "instances" in config["generate"].get("segmentation", []) and backend != "warp":
+        raise ValueError("segmentation instances need ray_caster: warp")
     unsupported = set(config["generate"]) - {"segmentation"}
     if backend == "warp" and unsupported:
         raise ValueError(

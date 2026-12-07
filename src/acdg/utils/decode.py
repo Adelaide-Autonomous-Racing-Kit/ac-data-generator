@@ -1,5 +1,23 @@
 import ctypes
 
+CAR_TABLE_VERSION = 1
+"""
+Layout of the car table ACI records after the state in a `.bin` (every car's index, model transform, car ID and
+model file), as published by the AARKCars Lua app; it mirrors `acs.shared_memory.ac.cars` in ac-state.
+"""
+CAR_TABLE_HEADER_DTYPE = [
+    ("version", "<i4"),
+    ("frame", "<i4"),
+    ("count", "<i4"),
+    ("padding", "<i4"),
+]
+CAR_TABLE_CAR_DTYPE = [
+    ("index", "<i4"),
+    ("transform", "<f4", (4, 4)),
+    ("id", "S64"),
+    ("model", "S64"),
+]
+
 STATE_DTYPES = [
     ("acc_status", ctypes.c_int),
     ("acc_session_type", ctypes.c_int),

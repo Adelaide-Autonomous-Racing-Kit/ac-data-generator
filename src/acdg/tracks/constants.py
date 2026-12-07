@@ -27,6 +27,7 @@ SEMANTIC_CLASSES = [
     ClassInformation("vegetation", 9, (0, 255, 238)),
     ClassInformation("carpet", 10, (0, 102, 17)),
     ClassInformation("water", 11, (0, 0, 255)),
+    ClassInformation("ego_vehicle", 12, (255, 0, 255)),
     ClassInformation("void", VOID_TRAIN_ID, (0, 0, 0)),
 ]
 
