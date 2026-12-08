@@ -18,6 +18,9 @@ class RayCastingWorker(BaseWorker):
         into a scene. This class receives work from a MultiprocessDataGenerator
         and posts work to DataGenerationWorkers via two multiprocessing queues.
 
+    With `ray_caster: warp` the rays are cast on the GPU (see warp_caster); the default `embree` casts on
+        the CPU.
+
     :param configuration: A dictionary containing the configuration for the
         workers.
     :type configuration: Dict
@@ -62,7 +65,8 @@ class RayCastingWorker(BaseWorker):
             distance=0.0,
             fov=self.fov,
         )
-        self._set_camera_rays()
+        if not self._is_warp:
+            self._set_camera_rays()
 
     def _set_camera_rays(self):
         """
@@ -86,6 +90,8 @@ class RayCastingWorker(BaseWorker):
         :return: list of ray intersections.
         :rtype: list
         """
+        if self._is_warp:
+            return self._mesh.cast(self._scene.camera_transform)
         origins, directions = self._ray_origins, self._ray_directions
         if not self._is_generating_depth:
             return self._mesh.intersects_first(origins, directions)
@@ -218,9 +224,31 @@ class RayCastingWorker(BaseWorker):
 
     def _setup_collision_mesh(self):
         """
-        Create the collision mesh to run ray casting on
+        Create the collision mesh to run ray casting on. Warp is imported only
+            here, so the Embree path does not need it installed.
         """
-        self._mesh = convert_scene_to_collision_mesh(self._scene)
+        self._is_warp = self._config.get("ray_caster", "embree") == "warp"
+        collision = convert_scene_to_collision_mesh(self._scene)
+        if not self._is_warp:
+            self._mesh = collision
+            return
+        from acdg.workers.ray_caster.warp_caster import WarpRayCaster
+
+        width, height = self.image_size
+        self._scene.set_camera(
+            angles=[0, 0, 0],
+            center=[0, 0, 0],
+            resolution=(width, height),
+            distance=0.0,
+            fov=self.fov,
+        )
+        camera_directions, _ = self._scene.camera.to_rays()
+        self._mesh = WarpRayCaster(
+            collision.mesh.vertices,
+            collision.mesh.faces,
+            camera_directions,
+            self._config.get("cuda_device", "cuda:0"),
+        )
 
     def _setup_field_of_view(self):
         """
