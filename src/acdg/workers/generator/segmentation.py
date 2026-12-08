@@ -1,3 +1,4 @@
+from acdg.dynamic_objects import DynamicObjects
 from acdg.tracks import TRACK_DATA
 from acdg.tracks.constants import COLOUR_LIST, TRAIN_ID_LIST
 from acdg.utils.load import load_image
@@ -71,6 +72,19 @@ class SegmentationGenerator(DataGenerator):
         """
         self._save_data(f"{self._record_number}-trainids.png", ids_map)
 
+    def _generate_instance_ids(self, pixel_ids: np.array):
+        """
+        Saves the instance id of the object each pixel shows, as a 16 bit image: a car's index in the session
+            plus one (1 for the player's car), and 0 where no car was hit. Needs `ray_caster: warp`.
+
+        :param pixel_ids: A semantic id map, unused as instance ids come from the ray caster.
+        :type pixel_ids: np.array
+        """
+        instance_ids = self._generation_job["i_instances"].reshape(self._image_size)
+        self._save_data(
+            f"{self._record_number}-instanceids.png", instance_ids.astype(np.uint16)
+        )
+
     def _generate_overlaid_visualisation(self, pixel_ids: np.array):
         """
         Overlays the visualised semantic map ontop of the captured frame and
@@ -109,7 +123,11 @@ class SegmentationGenerator(DataGenerator):
         """
         scene, track_name = self._worker._scene, self._worker.track_name
         triangle_to_id = get_triangle_to_semantic_id_map(scene, track_name)
-        self._triangle_to_id = triangle_to_id
+        dynamic_objects = DynamicObjects(
+            self._worker._config, self._worker.recording_path
+        )
+        dynamic_ids = dynamic_objects.triangle_ids()
+        self._triangle_to_id = np.concatenate([triangle_to_id, dynamic_ids])
 
     def _register_generation_methods(self):
         """
@@ -121,6 +139,9 @@ class SegmentationGenerator(DataGenerator):
             self._generation_methods.append(method)
         if "data" in generator_config:
             method = self._generate_semantic_training_data
+            self._generation_methods.append(method)
+        if "instances" in generator_config:
+            method = self._generate_instance_ids
             self._generation_methods.append(method)
         if "overlays" in generator_config:
             method = self._generate_overlaid_visualisation

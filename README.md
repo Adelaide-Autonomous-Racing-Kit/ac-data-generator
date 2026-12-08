@@ -19,6 +19,19 @@ Warp only produces each ray's first hit, so it supports segmentation but not dep
 To add a new type of data inherit from `generator/base.py` and register the generator in `DATA_GENERATORS` in `generator/generator.py`.
 To modify how data is generated you can make changes to the respective `DataGenerator`.
 
+## Cars in the scene
+The track mesh is static, so on its own the generated labels show the road where any car is.
+With `ray_caster: warp`, `dynamic_objects` adds cars to the scene at their recorded pose before rays are cast:
+
+- `ego_vehicle` adds the recording car's own model from `car_model_path`, its main kn5 file from `content/cars/<car>/` in the game install, labelled with its own `ego_vehicle` class (train id 12) so it can be kept or ignored separately from other cars.
+  The car's `GRAPHICS_OFFSET` from `car.ini` is registered with its camera data in `cars/`.
+- `vehicles` adds every other car in the session, labelled `vehicle`.
+  Their poses and models come from the car table ACI records after the game state when Custom Shaders Patch runs the AARKCars app from ac-state, so recordings made without Custom Shaders Patch cannot use it.
+  Models are read from `car_models_path/<car id>/<kn5 named in the car's lods.ini>`, so mounting the game's `content/cars` folder there covers any car.
+
+Adding `instances` to the segmentation outputs also saves `<n>-instanceids.png`, a 16 bit map of which car each pixel shows: the car's index in the session plus one (1 is the recording car) and 0 for no car.
+See `configs/monza_traffic.yaml` for an example.
+
 ## Adding Tracks
 Each track needs to be manually inspected and a file with associated constants created prior to being able to use the generator, see `tracks/monza.py` and register the `TrackData` object in `tracks/tracks.py`.
 Introduction of a new map requires each vertex groups semantic label to be decided on, any vertex groups that should be removed and any that require their materials to be modified so they are distinguishable from an important class.
