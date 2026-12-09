@@ -1,4 +1,4 @@
-from acdg.tracks.data import TrackData
+from acdg.tracks.data import LegalArea, TrackData
 
 GEOMETRIES_TO_REMOVE = [
     "groove2",
@@ -116,8 +116,21 @@ VERTEX_GROUPS_TO_MODIFY = [
 ]
 
 
+LEGAL_AREA = LegalArea(
+    layout="",
+    surfaces=[
+        "ASPH-SPA_BLACK",
+        "ASPH-SPA_BLUE",
+        "ASPH-SPA_GREEN",
+        "ASPH-SPA_RED",
+        "ASPH-SPA_VIOLET",
+    ],
+    replaces_materials=["groove1"],
+)
+
 SPA_DATA = TrackData(
     geometries_to_remove=GEOMETRIES_TO_REMOVE,
     vertex_groups_to_modify=VERTEX_GROUPS_TO_MODIFY,
     material_to_semantics=MATERIAL_TO_SEMANTIC_CLASS,
+    legal_area=LEGAL_AREA,
 )

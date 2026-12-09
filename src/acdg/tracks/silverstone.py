@@ -1,4 +1,4 @@
-from acdg.tracks.data import TrackData
+from acdg.tracks.data import LegalArea, TrackData
 
 GEOMETRIES_TO_REMOVE = [
     "physics",
@@ -74,8 +74,15 @@ VERTEX_GROUPS_TO_MODIFY = [
 ]
 
 
+LEGAL_AREA = LegalArea(
+    layout="gp",
+    surfaces=["TARMSIL_A_", "TARMSIL_B_"],
+    replaces_materials=["matt_big_source"],
+)
+
 SILVERSTONE_DATA = TrackData(
     geometries_to_remove=GEOMETRIES_TO_REMOVE,
     vertex_groups_to_modify=VERTEX_GROUPS_TO_MODIFY,
     material_to_semantics=MATERIAL_TO_SEMANTIC_CLASS,
+    legal_area=LEGAL_AREA,
 )

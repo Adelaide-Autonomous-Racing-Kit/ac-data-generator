@@ -1,6 +1,6 @@
 from acdg.dynamic_objects import DynamicObjects
 from acdg.tracks import TRACK_DATA
-from acdg.tracks.constants import COLOUR_LIST, TRAIN_ID_LIST
+from acdg.tracks.constants import COLOUR_LIST, SEMANTIC_NAME_TO_ID, TRAIN_ID_LIST
 from acdg.utils.load import load_image
 from acdg.workers.generator.base import DataGenerator
 from acdg.workers.generator.utils import rgb_to_bgr
@@ -20,13 +20,17 @@ class SegmentationGenerator(DataGenerator):
 
     def _get_semantic_pixel_ids(self) -> np.array:
         """
-        Returns a semantic id for each pixel in the image.
+        Returns a semantic id for each pixel in the image. Road hits the ray
+            caster found inside the track's legal area are labelled drivable.
 
         :return: A semantic id map of the image.
         :rtype: np.array
         """
         i_tri = np.copy(self._i_triangles)
         i_tri[i_tri != -1] = self._triangle_to_id[i_tri[i_tri != -1]]
+        legal_area = self._worker._work.get("legal_area")
+        if legal_area is not None:
+            i_tri[legal_area] = SEMANTIC_NAME_TO_ID["drivable"]
         if self._is_generating_depth:
             pixel_ids = np.full(self._image_size, -1, dtype=np.int64)
             self._insert_values_into_image(i_tri, pixel_ids)

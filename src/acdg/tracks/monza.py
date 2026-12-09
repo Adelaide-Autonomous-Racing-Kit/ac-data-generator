@@ -1,4 +1,4 @@
-from acdg.tracks.data import TrackData
+from acdg.tracks.data import LegalArea, TrackData
 
 GEOMETRIES_TO_REMOVE = [
     "shadow_serraglio",
@@ -95,8 +95,15 @@ VERTEX_GROUPS_TO_MODIFY = [
 ]
 
 
+LEGAL_AREA = LegalArea(
+    layout="",
+    surfaces=["MONZA-ASPH"],
+    replaces_materials=["groove"],
+)
+
 MONZA_DATA = TrackData(
     geometries_to_remove=GEOMETRIES_TO_REMOVE,
     vertex_groups_to_modify=VERTEX_GROUPS_TO_MODIFY,
     material_to_semantics=MATERIAL_TO_SEMANTIC_CLASS,
+    legal_area=LEGAL_AREA,
 )

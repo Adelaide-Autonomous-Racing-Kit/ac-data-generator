@@ -300,10 +300,12 @@ class BaseWorker(mp.Process):
 
     def _setup_scene(self):
         """
-        Loads a modified track mesh.
+        Loads a modified track mesh, without the hand-made drivable materials
+            when the MultiprocessDataGenerator built the track's legal area.
         """
         self._scene = load_track_mesh(
             self.track_mesh_path,
             self.modified_mesh_path,
             self.track_name,
+            "legal_area_mesh_path" in self._config,
         )

@@ -1,9 +1,13 @@
 import multiprocessing as mp
+from pathlib import Path
 from typing import Dict
 
 from acdg.dynamic_objects import DynamicObjects
+from acdg.tracks.constants import SEMANTIC_NAME_TO_ID
 from acdg.utils.load import load_car_table, load_game_state
 from acdg.workers.base import BaseWorker
+from acdg.workers.generator.segmentation import get_triangle_to_semantic_id_map
+from acdg.workers.ray_caster.legal_area import LegalAreaFootprint
 from acdg.workers.ray_caster.utils import (
     calculate_horizontal_fov,
     convert_scene_to_collision_mesh,
@@ -11,6 +15,7 @@ from acdg.workers.ray_caster.utils import (
     get_camera_rotation,
 )
 import numpy as np
+import trimesh
 
 
 class RayCastingWorker(BaseWorker):
@@ -127,8 +132,42 @@ class RayCastingWorker(BaseWorker):
         }
         if self._is_warp:
             generation_job["i_instances"] = self._hit_instances
+        if self._legal_area is not None:
+            generation_job["legal_area"] = self._legal_area_hits()
         self._maybe_add_depth_generation_information(generation_job)
         return generation_job
+
+    def _legal_area_hits(self) -> np.ndarray:
+        """
+        Whether each hit in `_i_triangles` is on the road inside the track's
+            legal area. Embree returns hit locations when generating depth;
+            otherwise each hit is in camera ray order.
+
+        :return: A boolean per hit.
+        :rtype: np.ndarray
+        """
+        if self._is_warp:
+            origins, directions = self._warp_world_rays()
+        elif self._is_generating_depth:
+            return self._legal_area.contains(
+                self._i_triangles, None, None, self._locations
+            )
+        else:
+            origins, directions = self._ray_origins, self._ray_directions
+        return self._legal_area.contains(self._i_triangles, origins, directions)
+
+    def _warp_world_rays(self) -> tuple:
+        """
+        The camera rays Warp cast this frame, in world space: the camera-frame
+            directions rotated by the camera's pose, as the Warp kernel does.
+
+        :return: Ray origins and directions, one per pixel.
+        :rtype: tuple
+        """
+        world_from_camera = self._scene.camera_transform
+        directions = self._camera_directions @ world_from_camera[:3, :3].T
+        origins = np.broadcast_to(world_from_camera[:3, 3], directions.shape)
+        return origins, directions
 
     def _maybe_add_depth_generation_information(self, generation_job: Dict):
         """
@@ -244,6 +283,7 @@ class RayCastingWorker(BaseWorker):
         self._is_warp = self._config.get("ray_caster", "embree") == "warp"
         self._dynamic_objects = DynamicObjects(self._config, self.recording_path)
         collision = convert_scene_to_collision_mesh(self._scene)
+        self._setup_legal_area(collision.mesh)
         if not self._is_warp:
             self._mesh = collision
             return
@@ -258,6 +298,7 @@ class RayCastingWorker(BaseWorker):
             fov=self.fov,
         )
         camera_directions, _ = self._scene.camera.to_rays()
+        self._camera_directions = camera_directions
         self._mesh = WarpRayCaster(
             collision.mesh.vertices,
             collision.mesh.faces,
@@ -265,6 +306,22 @@ class RayCastingWorker(BaseWorker):
             [(m.vertices, m.faces) for m in self._dynamic_objects.models],
             self._config.get("cuda_device", "cuda:0"),
         )
+
+    def _setup_legal_area(self, track: trimesh.Trimesh):
+        """
+        Prepares the legal area footprint when the MultiprocessDataGenerator
+            built one for this track.
+
+        :param track: The track's collision mesh.
+        :type track: trimesh.Trimesh
+        """
+        mesh_path = self._config.get("legal_area_mesh_path")
+        if mesh_path is None:
+            self._legal_area = None
+            return
+        triangle_ids = get_triangle_to_semantic_id_map(self._scene, self.track_name)
+        is_road = triangle_ids == SEMANTIC_NAME_TO_ID["road"]
+        self._legal_area = LegalAreaFootprint(Path(mesh_path), track, is_road)
 
     def _setup_field_of_view(self):
         """

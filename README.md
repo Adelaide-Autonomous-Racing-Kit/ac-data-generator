@@ -32,6 +32,18 @@ With `ray_caster: warp`, `dynamic_objects` adds cars to the scene at their recor
 Adding `instances` to the segmentation outputs also saves `<n>-instanceids.png`, a 16 bit map of which car each pixel shows: the car's index in the session plus one (1 is the recording car) and 0 for no car.
 See `configs/monza_traffic.yaml` for an example.
 
+## Drivable area
+For tracks whose file in `tracks/` defines a `LegalArea` (Monza, Spa, Silverstone GP and Vallelunga Extended Circuit), the `drivable` class comes from the game's own track files instead of a material drawn by hand:
+- Physics meshes in the layout's kn5 files are named after the surface they belong to, a number then a surface key from the layout's `data/surfaces.ini` (for example `03MONZA-ASPH` at Monza). The track's main asphalt keys leave out the pit lane, cut zones and run-offs with their own key.
+- The layout's AI spline, `ai/fast_lane.ai`, stores the distance to the left and right track edges at each point. These lie on the outer edge of the white lines, and they leave out other layouts and service roads that share the asphalt's key.
+
+The legal area is the main asphalt inside the AI spline's edges, inset by a white line's width (`edge_inset_m`, 0.3 m).
+It is not added to the scene: rays are cast against the track as before, and a ray that hits the road where the legal area lies under it is labelled `drivable`, so the labels follow the rendered road and white lines, kerbs and grass keep their own labels.
+It is built when generation starts, from the game's folder for the track (`game_track_path` in the configuration, by default the folder holding `track_mesh_path`), and saved as `legal_area.obj` in the output folder, where it can be opened in Blender with the track mesh.
+It replaces the hand-made materials listed in the track's `replaces_materials`; set `legal_area: false` in the configuration to keep them.
+
+To add it to a track, pick the layout and its main asphalt keys from `data/surfaces.ini`: the surfaces of the racing surface itself, not the pit lane (`IS_PITLANE=1`), cut zones (`IS_VALID_TRACK=0`) or keys used only for run-offs.
+
 ## Adding Tracks
 Each track needs to be manually inspected and a file with associated constants created prior to being able to use the generator, see `tracks/monza.py` and register the `TrackData` object in `tracks/tracks.py`.
 Introduction of a new map requires each vertex groups semantic label to be decided on, any vertex groups that should be removed and any that require their materials to be modified so they are distinguishable from an important class.

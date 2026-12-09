@@ -4,6 +4,8 @@ from pathlib import Path
 import time
 from typing import List
 
+from acdg.tracks import TRACK_DATA
+from acdg.tracks.legal_area import LEGAL_AREA_FILE, write_legal_area_mesh
 from acdg.utils.load import load_yaml
 from acdg.utils.records import get_sample_list
 from acdg.utils.save import maybe_create_folders
@@ -137,6 +139,7 @@ class MultiprocessDataGenerator:
     def _setup(self, configuration_path: str):
         self._load_config(configuration_path)
         self._setup_folders()
+        self._maybe_build_legal_area()
         self._initialise_member_variables()
         self._initialise_shared_state()
         self._log_configuration()
@@ -180,6 +183,23 @@ class MultiprocessDataGenerator:
 
     def _setup_folders(self):
         maybe_create_folders(self.output_path)
+
+    def _maybe_build_legal_area(self):
+        """
+        Builds the track's legal area from the game's track files once, before
+            the workers load the scene, when the track supports it and the
+            configuration does not set `legal_area: false`. The game's track
+            folder is `game_track_path`, or by default the folder holding the
+            track mesh. Workers find the mesh at `legal_area_mesh_path`.
+        """
+        legal_area = TRACK_DATA[self._config["track_name"]].legal_area
+        if legal_area is None or not self._config.get("legal_area", True):
+            return
+        default_track_path = Path(self._config["track_mesh_path"]).parent
+        track_path = Path(self._config.get("game_track_path", default_track_path))
+        mesh_path = self.output_path / LEGAL_AREA_FILE
+        write_legal_area_mesh(track_path, legal_area, mesh_path)
+        self._config["legal_area_mesh_path"] = str(mesh_path)
 
     def _initialise_member_variables(self):
         self.is_ready = False
